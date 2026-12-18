@@ -30,7 +30,7 @@ service. On Docker, pull the image again: see [Docker](README.md#docker).
 Overview, and every section coming back as you left it.** Every feature of the stock console works
 as before, through the same API.
 
-Thanks to @Jack2333a, who reported the period and tried all of this before the release.
+Thanks to @Jack2333a, who asked for the sidebar, reported the period and tried the sidebar early.
 
 ### Added
 
