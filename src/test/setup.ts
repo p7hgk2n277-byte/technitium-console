@@ -3,8 +3,14 @@ import { afterEach } from 'vitest'
 import { forgetAll } from '../app/while-open'
 
 /* What a screen keeps while the console stays open (`app/while-open.ts`) is memory
-   of the page, and every test is a page just loaded. */
-afterEach(() => forgetAll())
+   of the page, and every test is a page just loaded. So is what the browser keeps
+   (the Dashboard's legends, say): every test is also a browser that never used the
+   console. */
+afterEach(() => {
+  forgetAll()
+  localStorage.clear()
+  sessionStorage.clear()
+})
 
 /*
 `localStorage` in the test environment.

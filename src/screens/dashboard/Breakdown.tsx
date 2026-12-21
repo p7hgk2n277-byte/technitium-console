@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import type { ChartData } from '../../api/dashboard'
 import { tokenForLabel } from './palette'
 import { num2, percentage } from './metrics'
-import { Legend, Placeholder, hasData, useHidden } from './Panels'
+import { LEGEND_KEYS, Legend, Placeholder, hasData, useHidden } from './Panels'
 import { Panel } from '../../ui/Panel'
 import { Segmented } from '../../ui/Segmented'
 import styles from './Dashboard.module.css'
@@ -19,7 +19,7 @@ What each part answers to, and why it is not the same in the three:
 
   · Query Response Types keeps upstream's legend: pressing an entry switches its
     slice off (chartLegendOnClick, main.js:2560) and the bar closes over it, as the
-    ring did. The entries come back with a new response (`useHidden`).
+    ring did. What is switched off is remembered, as upstream's is (`useHidden`).
   · Query Types and Protocol Types had no slice to hide since they were drawn as
     bars (deviation 7), so their entries are the jump to Query Logs for that value
     (the bars' "Show Query Logs"), where Query Logs has a field for it.
@@ -150,14 +150,13 @@ function Part({ title, data, failure, children }: {
 }
 
 /* Query Response Types: upstream's legend, which switches a slice off. */
-function Responses({ data, resetOn, failure, jump, mode }: {
+function Responses({ data, failure, jump, mode }: {
   data?: ChartData
-  resetOn?: unknown
   failure: boolean
   jump?: Jump
   mode: 'bar' | 'donut'
 }) {
-  const { hidden, toggle } = useHidden(resetOn ?? data)
+  const { hidden, toggle } = useHidden(data, LEGEND_KEYS.responses)
   return (
     <Part title="Query Response Types" data={data} failure={failure}>
       {(d) => {
@@ -236,7 +235,6 @@ function Types({ title, data, failure, jump, mode }: {
 
 export function Breakdown({
   responses,
-  responsesResetOn,
   queryTypes,
   protocols,
   failure,
@@ -245,8 +243,6 @@ export function Breakdown({
   protocolJump,
 }: {
   responses?: ChartData
-  /** What switches every slice back on: the server's response (see `useHidden`). */
-  responsesResetOn?: unknown
   queryTypes?: ChartData
   protocols?: ChartData
   failure: boolean
@@ -271,7 +267,7 @@ export function Breakdown({
         />
       </div>
       <div className={styles.parts}>
-        <Responses data={responses} resetOn={responsesResetOn} failure={failure} jump={responseJump} mode={mode} />
+        <Responses data={responses} failure={failure} jump={responseJump} mode={mode} />
         <Types title="Query Types" data={queryTypes} failure={failure} jump={typeJump} mode={mode} />
         <Types title="Protocol Types" data={protocols} failure={failure} jump={protocolJump} mode={mode} />
       </div>

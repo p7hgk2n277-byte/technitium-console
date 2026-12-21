@@ -824,8 +824,9 @@ contract and SECURITY.md.
    A polling interval that straddles the server boundary is assigned to its end
    until a later consolidated response replaces that approximation.
    A chart takes new figures in place and
-   without animation (`Chart.tsx`), and a legend's switched-off series only come
-   back with a new response, as upstream's rebuilt chart does. Its limits, and
+   without animation (`Chart.tsx`), and a legend's switched-off series stay off:
+   on Queries and Query Response Types they are remembered in `localStorage` under
+   upstream's own keys, as its `main.js` does (`useHidden`). Its limits, and
    crossing one is a bug:
    - **only that endpoint**, which upstream documents in APIDOCS.md and its
      console does not call; `check-endpoints.mjs` counts upstream's endpoints, so

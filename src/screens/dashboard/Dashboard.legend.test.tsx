@@ -12,7 +12,7 @@ four canvases became four doubles with the same `data-testid`. A double that mak
 the test next door fail is badly placed, not badly written.
 */
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Dashboard } from './Dashboard'
 import * as api from '../../api/dashboard'
@@ -136,45 +136,81 @@ describe('the doughnut charts legend', () => {
 })
 
 /*
-And the refresh after hiding, tested on a DOUGHNUT chart, and the why matters
-more than the test.
+What is switched off is REMEMBERED, in the browser, as the stock console does.
 
-Written first against the line chart, **the test passed just the same with the
-reset removed**: `Line` sits behind `!loading`, so it unmounts on every refresh and
-its state dies with it. There the reset is redundant and the test proved nothing.
+Upstream's `main.js` (PR #221, `loadChartLegendSettings` and
+`saveChartLegendSettings`) writes each chart's legend to `localStorage` under
+`chart_<Chart.js id>_legend` on every click, and applies it again when the chart
+is built and after every `updateChart`. Its charts are built once, in a fixed
+order, so the ids are fixed: 0 is Queries and 1 is Query Response Types. Checked
+on a stock 15.6.2 on 2026-12-21: a series switched off stayed off after a reload.
 
-`Split` does not unmount: it depends only on `data`, which keeps the old value
-while the new one arrives. So that is where the reset does the work, and where
-removing it shows: without it the button would stay at `aria-pressed="false"`
-while the slice has come back: the control and the thing controlled disagreeing.
+The keys and the format are upstream's own, so a browser that used the stock
+console finds its choices here, and the other way round.
 
-Keeping it was no good either: Chart.js's stock legend loses its state on every
-rebuild, so remembering it would be inventing a memory the console does not have.
+The doughnut is where a change of period does NOT unmount the chart (`Split`
+depends only on `data`), so it is where a reset would show; the line chart
+unmounts behind `!loading`, so it is where only storage can carry the state.
 */
-describe('when new data arrives', () => {
+describe('what is switched off is remembered', () => {
   const sectors = (labels: string[]) => ({
     ...STATS,
     queryResponseChartData: { labels, datasets: [dataset('', labels.map((_, i) => 10 * (i + 1)))] },
   })
 
-  it('the switched-off slices come back on', async () => {
+  it('a switched-off slice stays off when new data arrives', async () => {
     const user = userEvent.setup()
     const spy = vi
       .spyOn(api, 'getDashboardStats')
-      .mockResolvedValueOnce({ kind: 'ok', data: sectors(['A', 'AAAA']) } as never)
       .mockResolvedValue({ kind: 'ok', data: sectors(['A', 'AAAA']) } as never)
     render(<Dashboard token="t" />)
 
     await user.click(await screen.findByRole('button', { name: /^A / }))
-    expect(seriesButton(/^A /)).toHaveAttribute('aria-pressed', 'false')
-
-  /* Changing the period is what brings new data. */
+    /* Changing the period is what brings new data. */
     await user.click(screen.getByRole('button', { name: 'Last Day' }))
 
-    await vi.waitFor(() => {
-      expect(seriesButton(/^A /)).toHaveAttribute('aria-pressed', 'true')
-    })
-    expect(spy).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
+    expect(seriesButton(/^A /)).toHaveAttribute('aria-pressed', 'false')
+    expect(seriesButton(/^AAAA/)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a switched-off series stays off after a reload', async () => {
+    const user = userEvent.setup()
+    renderDashboard()
+    await user.click(await screen.findByRole('button', { name: /^Total/ }))
+    cleanup()
+
+    renderDashboard()
+    expect(await screen.findByRole('button', { name: /^Total/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(line()).toHaveAttribute('data-hidden', 'Total')
+    expect(seriesButton(/^No Error/)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('it is written where and as the stock console writes it', async () => {
+    const user = userEvent.setup()
+    renderDashboard()
+    await user.click(await screen.findByRole('button', { name: /^Total/ }))
+
+    const saved = JSON.parse(localStorage.getItem('chart_0_legend') ?? '[]')
+    expect(saved).toContainEqual({ title: 'Total', hidden: true })
+  })
+
+  it('it reads what the stock console left', async () => {
+    localStorage.setItem(
+      'chart_1_legend',
+      JSON.stringify([{ title: 'A', hidden: null }, { title: 'AAAA', hidden: true }]),
+    )
+    vi.spyOn(api, 'getDashboardStats').mockResolvedValue({ kind: 'ok', data: sectors(['A', 'AAAA']) } as never)
+    render(<Dashboard token="t" />)
+
+    expect(await screen.findByRole('button', { name: /^AAAA/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(seriesButton(/^A /)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('a damaged entry switches nothing off', async () => {
+    localStorage.setItem('chart_0_legend', '{not json')
+    renderDashboard()
+    expect(await screen.findByRole('button', { name: /^Total/ })).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
@@ -191,8 +227,7 @@ wants to check verifies nothing, and that already happened once in this session.
 */
 
 /* The live Last Hour lays new figures over the chart every 2 seconds. A switched-off
-   series has to survive them, or it comes back before the eye finds it gone. It is
-   switched back on, as upstream's rebuilt chart does, only by a new response. */
+   series has to survive them, or it comes back before the eye finds it gone. */
 describe('the legend and the live figures', () => {
   it('a series switched off stays off while the live figures move', async () => {
     vi.useFakeTimers()

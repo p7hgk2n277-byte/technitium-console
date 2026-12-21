@@ -195,9 +195,12 @@ export function Line({
   onPickRange,
   height,
   series,
+  remember,
 }: {
   data: ChartData
   resetOn?: unknown
+  /** Where its switched-off series are kept, for the stock console's own chart (see `useHidden`). */
+  remember?: string
   /** The canvas height; `Chart`'s own when not given. */
   height?: number
   /** A point's jump to Query Logs, by its index (deviation 7). */
@@ -207,7 +210,7 @@ export function Line({
   /** Each series' colour token, when it is not the label's (deviation 36). */
   series?: Series
 }) {
-  const { hidden, toggle } = useHidden(resetOn)
+  const { hidden, toggle } = useHidden(resetOn, remember)
   const entries = data.datasets.map((d) => ({
     label: String(d.label ?? ''),
     datum: num2((d.data ?? []).reduce((a, n) => a + Number(n || 0), 0)),
@@ -240,27 +243,66 @@ export function Placeholder({ failure, empty }: { failure: boolean; empty: strin
 }
 
 /*
-Which legend entries are switched off, and **they reset when new data arrives**.
-
-The second half is not a convenience: without it, changing period or node rebuilds
-the chart and the series come back on, but the button would stay at
-`aria-pressed="false"`, the control saying one thing and the thing controlled
-saying another. It would also change today's behaviour: Chart.js's stock legend
-loses its state on every rebuild, so keeping it would be inventing a memory the
-console does not have.
-
-It resets on the identity of the server's response, which is what changes with
-every reload, as upstream's rebuilt chart does. NOT on the live figures laid over
-it every 2 seconds (`live.ts`): those would bring a switched-off series back before
-the eye found it gone.
+Where the stock console keeps each Dashboard chart's legend (`main.js`,
+`loadChartLegendSettings` and `saveChartLegendSettings`, from PR #221):
+`chart_<Chart.js id>_legend`, a list of `{ title, hidden }`. Its four charts are
+built once, in a fixed order, so the ids are fixed (checked on a stock 15.6.2 on
+2026-12-21): 0 is Queries and 1 is Query Response Types. 2 and 3 are Query Types
+and Protocol Types, whose entries here are jumps, not switches (deviation 7).
+Upstream's own keys and format, so a browser that used the stock console finds its
+choices here, and the other way round.
 */
-export function useHidden(resetOn: unknown) {
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
-  useEffect(() => setHidden(new Set()), [resetOn])
+export const LEGEND_KEYS = { queries: 'chart_0_legend', responses: 'chart_1_legend' } as const
+
+function readLegend(key: string): Set<string> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
+    if (!Array.isArray(saved)) return new Set()
+    return new Set(
+      saved
+        .filter((e): e is { title: unknown; hidden: unknown } => e != null && typeof e === 'object')
+        .filter((e) => e.hidden === true && typeof e.title === 'string')
+        .map((e) => e.title as string),
+    )
+  } catch {
+    return new Set()
+  }
+}
+
+/*
+Which legend entries are switched off.
+
+**With `remember`** (the two charts the stock console also draws): what is switched
+off is kept in `localStorage` and survives new data, a change of period or node,
+and a reload, as upstream's does. Only the entries switched off are written; the
+stock console reads only `hidden: true`, so that is enough for it too.
+
+**Without it** (the charts that are ours: Compare nodes, a client's chart, Blocking
+› Overview) they reset when new data arrives. Without the reset, changing period
+or node rebuilds the chart and the series come back on while the button stays at
+`aria-pressed="false"`, the control saying one thing and the thing controlled
+saying another. It resets on the identity of the server's response, NOT on the
+live figures laid over it every 2 seconds (`live.ts`): those would bring a
+switched-off series back before the eye found it gone.
+*/
+export function useHidden(resetOn: unknown, remember?: string) {
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() =>
+    remember ? readLegend(remember) : new Set(),
+  )
+  useEffect(() => {
+    if (!remember) setHidden(new Set())
+  }, [resetOn, remember])
   const toggle = (label: string) =>
     setHidden((prev) => {
       const next = new Set(prev)
       if (!next.delete(label)) next.add(label)
+      if (remember) {
+        try {
+          localStorage.setItem(remember, JSON.stringify([...next].map((title) => ({ title, hidden: true }))))
+        } catch {
+          /* Storage full or blocked: the switch still works for this visit. */
+        }
+      }
       return next
     })
   return { hidden, toggle }

@@ -10,7 +10,7 @@ import { keepPeriod, recallPeriod } from '../../app/period'
 import { bucketsOf, changes, previousLabel, previousQuery, windowOf, type PreviousQuery } from './compare'
 import { Figure, StatCard } from './Figures'
 import { FIGURES, TOTAL, num2, percentage, type Metric } from './metrics'
-import { Line, Placeholder, Top, hasData } from './Panels'
+import { LEGEND_KEYS, Line, Placeholder, Top, hasData } from './Panels'
 import { Breakdown } from './Breakdown'
 import { Heatmap } from './Heatmap'
 import { ResponseTime } from './ResponseTime'
@@ -676,7 +676,7 @@ export function Dashboard({
               <>
                 {loading && <Loading compact />}
                 {!loading && view && hasData(view.mainChartData) && (
-                  <Line key="total" data={mainChartData ?? view.mainChartData} resetOn={data?.mainChartData} onPick={pickPoint} onPickRange={pickWindow} height={300} />
+                  <Line key="total" data={mainChartData ?? view.mainChartData} remember={LEGEND_KEYS.queries} onPick={pickPoint} onPickRange={pickWindow} height={300} />
                 )}
                 {!loading && (!view || !hasData(view.mainChartData)) && (
                   <Placeholder failure={failure} empty="No queries for this period." />
@@ -745,7 +745,6 @@ export function Dashboard({
         />
         <Breakdown
           responses={view?.queryResponseChartData}
-          responsesResetOn={data?.queryResponseChartData}
           queryTypes={view?.queryTypeChartData}
           protocols={view?.protocolTypeChartData}
           failure={failure}
