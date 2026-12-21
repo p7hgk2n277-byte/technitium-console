@@ -17,7 +17,7 @@ import {
 import { Button } from '../../ui/Button'
 import { Field, Input, Select } from '../../ui/Field'
 import { SectionHeader } from '../../ui/SectionHeader'
-import { toIso, dateTime } from './dates'
+import { endOfMinute, toIso, dateTime } from './dates'
 import { Loading } from '../../ui/Empty'
 import { Check } from '../../ui/Check'
 import { Tag } from '../../ui/Tag'
@@ -717,7 +717,9 @@ export function QueryLogs({ tabs, token, node = '', request, nodes = [], cluster
 
   const appClasses = apps?.find((a) => a.name === f.appName)?.classPaths ?? []
 
-  const params = useCallback((filters: Filters, pageNumber: string): QueryLogsParams => {
+  /* `exporting`: Export sends To as the field holds it; Query, to the end of its
+     minute (`endOfMinute`, v15.7's logs.js). */
+  const params = useCallback((filters: Filters, pageNumber: string, exporting = false): QueryLogsParams => {
     // logs.js:405. Fewer than 1 entry per page falls to 10.
     const n = Number(filters.entriesPerPage)
     const entriesPerPage = String(n < 1 || Number.isNaN(n) ? 10 : n)
@@ -729,7 +731,7 @@ export function QueryLogs({ tabs, token, node = '', request, nodes = [], cluster
       entriesPerPage,
       descendingOrder: filters.descendingOrder,
       start: toIso(filters.start),
-      end: toIso(filters.end),
+      end: toIso(exporting ? filters.end : endOfMinute(filters.end)),
       clientIpAddress: filters.clientIpAddress,
       protocol: filters.protocol,
       responseType: filters.responseType,
@@ -1104,7 +1106,7 @@ export function QueryLogs({ tabs, token, node = '', request, nodes = [], cluster
     }
 
     setBusy(true)
-    await exportLogsCsv(token, params(f, f.pageNumber))
+    await exportLogsCsv(token, params(f, f.pageNumber, true))
     setBusy(false)
   }
 

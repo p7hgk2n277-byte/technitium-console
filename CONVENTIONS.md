@@ -512,6 +512,14 @@ Write down here whatever you find. What is already known:
   query for `dnssec-failed.org` gets DNSKEY records back. `rawResponses` are whole
   datagrams, not strings. Upstream calls it with `showInnerError: true`, so its
   error reads `errorMessage` and then `innerErrorMessage` (common.js:165).
+- **Query Logs' Query and Export do not send the same `To`** (since v15.7,
+  upstream develop 5ed3d474). `queryLogs` adds 59 s to it, so `To 14:30` takes in
+  the whole minute; `exportQueryLogsCsv` sends the field as it is. Upstream's field
+  only ever holds a minute; this console's can hold seconds (the Dashboard's jump
+  and the quick ranges, deviations 7 and 52), so Query sends the last second of the
+  field's minute (`endOfMinute`, `screens/logs/dates.ts`): the same for a minute,
+  and a jump's span still ends on its last second. The address bar keeps the
+  field's own instant.
 
 ## How the code is written
 
