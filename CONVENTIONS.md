@@ -980,6 +980,12 @@ contract and SECURITY.md.
      3h`, `4h 5m`, `12m`) with `since` and the date, and `Web Console` with
      `__CONSOLE_VERSION__`; without `info` they show the "no value" placeholder.
      Whether there is an update stays in the chrome (`app/Versions`, deviation 10).
+   - **The server's addresses follow, as upstream's table follows `Server up since`**
+     (v15.7, upstream develop bf2e75f6 and bb7c1dfa): a table across the page with
+     upstream's two headings, `IPv4 Addresses` and `IPv6 Addresses`, one address a
+     line, from the session's `info.ipv4Addresses` and `info.ipv6Addresses`
+     (auth.js `updateAboutServerAddresses`, at login and on resuming a session).
+     A server before 15.7 sends neither list, and then there is no table.
    - **Upstream's sections are blocks**: `Documentation` holds What's New?, API
      Documentation and Help Topics as rows, the heading as the row's link and its
      sentence, with its own link, under it; `Support` (upstream's heading) holds its

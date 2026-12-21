@@ -74,6 +74,22 @@ so the whole row is the target; a link inside the sentence sits above that box.
 /* An odd count leaves Star on GitHub, the one that is not a donation, across the row. */
 .funding > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 
+/* The server's addresses (v15.7): a table between the header and the blocks, as
+   upstream's sits between `Server up since` and its prose. One address a line, in
+   the mono the console writes addresses in. Each address breaks only when it alone
+   does not fit, and on a narrow screen the table stacks (`ui/Table`). */
+.addressTable { margin-bottom: var(--s-8); }
+/* Both lists start on the same line: two classes, so it outranks `ui/Table`'s
+   `.table td { vertical-align: middle }` whatever order the modules load in. */
+.addressTable .addressCell { vertical-align: top; }
+.addresses {
+  composes: mono from '../../ui/text.module.css';
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: break-word;
+}
+
 /* Narrower: two columns of Technitium's blocks, the console's two side by side
    under them; then one column. */
 @media (max-width: 1180px) {

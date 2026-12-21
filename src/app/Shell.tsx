@@ -118,6 +118,11 @@ export interface ShellSession {
   info?: {
     version: string
     uptimestamp: string
+    /** The server's own addresses, loopback and IPv6 link-local and Teredo left
+     *  out; since v15.7 (WebServiceAuthApi.cs, upstream develop bf2e75f6), absent
+     *  on an older server. About lists them. */
+    ipv4Addresses?: string[]
+    ipv6Addresses?: string[]
     dnsServerDomain: string
     permissions?: Record<string, Permission>
     clusterInitialized?: boolean

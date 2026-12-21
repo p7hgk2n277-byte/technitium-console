@@ -209,3 +209,50 @@ describe('About', () => {
     expect(within(support).getAllByRole('link')[0]).toHaveAccessibleName('GitHub Sponsors')
   })
 })
+
+/*
+v15.7 (upstream develop bf2e75f6, bb7c1dfa, f5a1881d): the session's `info` carries
+the server's addresses, and About draws them in a table of two columns,
+`IPv4 Addresses` and `IPv6 Addresses`, one address a line (auth.js
+`updateAboutServerAddresses`). A server before 15.7 sends neither list.
+*/
+describe('About: the server addresses', () => {
+  const addressed = {
+    ...info,
+    ipv4Addresses: ['192.168.1.10', '10.0.0.5'],
+    ipv6Addresses: ['2001:db8::10', 'fd00::1:2:3:4'],
+  }
+
+  it('lists the IPv4 and the IPv6 addresses under upstream\'s two headings, one a line, in its order', () => {
+    render(<About info={addressed} />)
+    const table = screen.getByRole('table')
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['IPv4 Addresses', 'IPv6 Addresses'])
+    const [v4, v6] = within(table).getAllByRole('cell')
+    expect(within(v4).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['192.168.1.10', '10.0.0.5'])
+    expect(within(v6).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['2001:db8::10', 'fd00::1:2:3:4'])
+  })
+
+  it('sits after what is running and before upstream\'s blocks, where upstream puts it', () => {
+    render(<About info={addressed} />)
+    const table = screen.getByRole('table')
+    expect(screen.getByLabelText('What is running').compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(table.compareDocumentPosition(block('Documentation')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('a server with no address of a family leaves that column empty, as upstream does', () => {
+    render(<About info={{ ...addressed, ipv6Addresses: [] }} />)
+    const [v4, v6] = within(screen.getByRole('table')).getAllByRole('cell')
+    expect(within(v4).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(v6).queryAllByRole('listitem')).toHaveLength(0)
+  })
+
+  it('shows no table at all for a server before 15.7, which sends no addresses, or with no session info', () => {
+    const { unmount } = render(<About info={info} />)
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByText('IPv4 Addresses')).toBeNull()
+    expect(screen.queryByText('IPv6 Addresses')).toBeNull()
+    unmount()
+    render(<About />)
+    expect(screen.queryByRole('table')).toBeNull()
+  })
+})

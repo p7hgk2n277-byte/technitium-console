@@ -38,6 +38,9 @@ export interface Session {
        was missing from every screen that offers it upstream. */
     clusterInitialized?: boolean
     clusterNodes?: { name: string; type: string }[]
+    /* Since v15.7 (see `ShellSession` in app/Shell.tsx). */
+    ipv4Addresses?: string[]
+    ipv6Addresses?: string[]
   }
 }
 
