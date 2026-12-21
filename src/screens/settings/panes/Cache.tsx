@@ -11,6 +11,13 @@ and `settings/get` no longer returns the two values.
 v15.6 gave prefetching its own switch, `enableCachePrefetch`: a Prefetch Trigger
 of 0 no longer turns it off, so the "set 0 to disable prefetching" suffix is gone
 and the trigger help gained "when queried".
+
+v15.7 (upstream develop adadf744, not released yet) gives Cache Failure TTL a
+range of 1-300 and its suffix says so: the server refuses a value outside it on
+save (the library's `DnsCache.FailureRecordTtl` throws, and the error comes back
+as any other) and clamps one already in its config when it loads it. As upstream,
+the console does not check the range itself. An older server takes any value; the
+suffix is the newest one.
 */
 export function Cache({ f, set, en }: PaneProps) {
   return (
@@ -140,7 +147,7 @@ export function Cache({ f, set, en }: PaneProps) {
           value={f.cacheFailureRecordTtl}
           onChange={(v) => set({ cacheFailureRecordTtl: v })}
           placeholder="fail TTL"
-          suffix="seconds (recommended 10)"
+          suffix="seconds (valid range 1-300; recommended 10)"
           help={
             <>
               The failure TTL value to be used for caching failure responses. This allows storing
