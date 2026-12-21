@@ -225,6 +225,28 @@ describe('SessionProvider', () => {
     expect(screen.getAllByText(wholeText('renamed.example.net')).length).toBeGreaterThan(0)
   })
 
+  /* v15.7's auth.js fills About's addresses on resuming a session as at login
+     (`updateAboutServerAddresses`); settings never rewrite them. */
+  it('a resumed session brings the server addresses to About, and loading settings keeps them', async () => {
+    localStorage.setItem('token', 'tok')
+    forgetRoot()
+    const info ={ ...session().data.info, ipv4Addresses: ['192.168.1.10'], ipv6Addresses: ['2001:db8::10'] }
+    vi.spyOn(client, 'apiRequest').mockImplementation(async (path: string) =>
+      path === 'settings/get'
+        ? { kind: 'ok' as const, data: { status: 'ok', server: 'dns.example.net', response: { ...SETTINGS, dnsServerDomain: 'dns.example.net', version: '15.7' } } }
+        : session({ info }),
+    )
+    mount()
+    // Settings loaded first: the version it reports reaches the header.
+    const nav = await screen.findByRole('navigation', { name: 'Sections' })
+    fireEvent.click(within(nav).getByRole('link', { name: 'Settings' }))
+    await waitFor(() => expect(document.title).toBe('dns.example.net - Technitium DNS Server v15.7'))
+    fireEvent.click(within(nav).getByRole('link', { name: 'About' }))
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('192.168.1.10')).toBeInTheDocument()
+    expect(within(table).getByText('2001:db8::10')).toBeInTheDocument()
+  })
+
   it('it hides the sections with no read permission', async () => {
     localStorage.setItem('token', 'tok')
     vi.spyOn(client, 'apiRequest').mockResolvedValue(session({}, { DhcpServer: false, Administration: false }))

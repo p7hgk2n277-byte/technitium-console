@@ -14,6 +14,7 @@ import type { InstalledApp } from '../../api/apps'
 import type { QueryLogsParams } from '../../api/logs'
 import { forgetRoot } from '../../app/route'
 import { localInput } from '../dashboard/jump'
+import { endOfMinute } from './dates'
 import { afterOpeningQuery } from '../../test/opening-query'
 
 const APP = {
@@ -100,8 +101,10 @@ describe('Query Logs: quick ranges', () => {
       pageNumber: '1',
       qname: 'example.com',
       start: new Date(start).toISOString(),
-      end: new Date(end).toISOString(),
+      // To is now, 12:30:15; Query asks to the end of that minute (v15.7's logs.js).
+      end: new Date('2026-11-20T12:30:59').toISOString(),
     })
+    expect(endOfMinute(end)).toBe('2026-11-20T12:30:59')
     expect(pressed()).toEqual([label])
     /* The bar carries the instants, as any query's From and To. */
     await waitFor(() => expect(new URLSearchParams(window.location.search).get('start')).toBe(new Date(start).toISOString()))
@@ -119,7 +122,8 @@ describe('Query Logs: quick ranges', () => {
     vi.setSystemTime(NOW + 60_000)
     await user.click(within(ranges()).getByRole('button', { name: '1 h' }))
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
-    expect(sent(spy)[1].end).toBe(new Date(localInput(NOW + 60_000)).toISOString())
+    expect(sent(spy)[1].end).toBe(new Date(endOfMinute(localInput(NOW + 60_000))).toISOString())
+    expect(sent(spy)[1].end).toBe(new Date('2026-11-20T12:31:59').toISOString())
     expect(pressed()).toEqual(['1 h'])
   })
 

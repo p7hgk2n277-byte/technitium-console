@@ -512,6 +512,14 @@ Write down here whatever you find. What is already known:
   query for `dnssec-failed.org` gets DNSKEY records back. `rawResponses` are whole
   datagrams, not strings. Upstream calls it with `showInnerError: true`, so its
   error reads `errorMessage` and then `innerErrorMessage` (common.js:165).
+- **Query Logs' Query and Export do not send the same `To`** (since v15.7,
+  upstream develop 5ed3d474). `queryLogs` adds 59 s to it, so `To 14:30` takes in
+  the whole minute; `exportQueryLogsCsv` sends the field as it is. Upstream's field
+  only ever holds a minute; this console's can hold seconds (the Dashboard's jump
+  and the quick ranges, deviations 7 and 52), so Query sends the last second of the
+  field's minute (`endOfMinute`, `screens/logs/dates.ts`): the same for a minute,
+  and a jump's span still ends on its last second. The address bar keeps the
+  field's own instant.
 
 ## How the code is written
 
@@ -972,6 +980,12 @@ contract and SECURITY.md.
      3h`, `4h 5m`, `12m`) with `since` and the date, and `Web Console` with
      `__CONSOLE_VERSION__`; without `info` they show the "no value" placeholder.
      Whether there is an update stays in the chrome (`app/Versions`, deviation 10).
+   - **The server's addresses follow, as upstream's table follows `Server up since`**
+     (v15.7, upstream develop bf2e75f6 and bb7c1dfa): a table across the page with
+     upstream's two headings, `IPv4 Addresses` and `IPv6 Addresses`, one address a
+     line, from the session's `info.ipv4Addresses` and `info.ipv6Addresses`
+     (auth.js `updateAboutServerAddresses`, at login and on resuming a session).
+     A server before 15.7 sends neither list, and then there is no table.
    - **Upstream's sections are blocks**: `Documentation` holds What's New?, API
      Documentation and Help Topics as rows, the heading as the row's link and its
      sentence, with its own link, under it; `Support` (upstream's heading) holds its

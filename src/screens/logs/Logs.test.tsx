@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Logs } from './Logs'
 import * as api from '../../api/logs'
@@ -379,6 +379,36 @@ describe('Logs › Query Logs: the form', () => {
       name: 'Query Logs (Sqlite)',
       classPath: 'QueryLogsSqlite.App',
     })
+  })
+
+  /* v15.7's logs.js (upstream develop 5ed3d474): `queryLogs` adds 59 s to To,
+     `exportQueryLogsCsv` does not. */
+  it('Query asks To up to the end of its minute, as 15.7 does; Export sends To as it is', async () => {
+    const user = userEvent.setup()
+    withApps([APP])
+    const query = vi
+      .spyOn(api, 'queryLogs')
+      .mockResolvedValue({ kind: 'ok', data: { response: page() } } as never)
+    const exported = vi.spyOn(api, 'exportLogsCsv').mockResolvedValue({ ok: true })
+    render(<Logs token="t" sub="Query Logs" />)
+    await screen.findByLabelText('App Name')
+    await afterOpeningQuery(query)
+
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-08-26T14:00' } })
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-08-26T14:30' } })
+    await user.click(screen.getByRole('button', { name: 'Query' }))
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+
+    expect(query.mock.calls[0][1]).toMatchObject({
+      start: new Date('2026-08-26T14:00').toISOString(),
+      end: new Date('2026-08-26T14:30:59').toISOString(),
+    })
+    expect(exported.mock.calls[0][1]).toMatchObject({
+      start: new Date('2026-08-26T14:00').toISOString(),
+      end: new Date('2026-08-26T14:30').toISOString(),
+    })
+    // The field keeps what was typed.
+    expect(screen.getByLabelText('To')).toHaveValue('2026-08-26T14:30')
   })
 
   it('\"Reset\" returns the form to its default values', async () => {

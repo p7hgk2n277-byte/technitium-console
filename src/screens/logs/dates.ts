@@ -116,6 +116,28 @@ export function toIso(value: string, tz?: SupportedTimezone): string {
   return new Date(Math.max(cBefore, cAfter) + millisecond).toISOString()
 }
 
+const MINUTE = /^([+-]?\d{4,6}-\d{2}-\d{2}T\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/
+
+/*
+The "To" a query asks for: the last second of the minute the field names.
+
+Upstream sends `moment(end).add(59, "s")` since v15.7 (logs.js, upstream develop
+5ed3d474, "to allow selecting all entries for the minute"): its field is a bare
+`datetime-local`, so its value is always a minute, and To 14:30 asks up to
+14:30:59. Here the field can also hold seconds, because the Dashboard's jump and
+the quick ranges write exact instants (deviations 7 and 52). Adding 59 s to those
+would let a jump that ends at 14:59:59 take in the next minute, so the value goes
+to the end of its own minute instead: the same as upstream for every value
+upstream's field can hold, and the jump's last second stays where it was.
+
+Only Query does this. Upstream's Export sends the field as it is
+(`exportQueryLogsCsv`), and so does the console's.
+*/
+export function endOfMinute(value: string): string {
+  const m = MINUTE.exec(value)
+  return m ? `${m[1]}:59` : value
+}
+
 /**
  * Format an instant (epoch milliseconds or Date) as a `datetime-local` input string
  * in the active display timezone.

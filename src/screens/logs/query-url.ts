@@ -12,9 +12,12 @@ the same page with the same filters. Upstream never touches the URL.
 
 Each parameter is named as `logs/query` names it, so the bar reads like the call
 it repeats. Only what differs from what `Reset` gives is written, and the page only
-past the first. `From` and `To` travel as the instants the call sends
+past the first. `From` and `To` travel as the instants the fields name
 (`toIso`), not as the field's text, so a link opened in another time zone asks
-for the same span; they come back as that zone's `datetime-local` value.
+for the same span; they come back as that zone's `datetime-local` value. `To` is
+the field's own instant, not the end of its minute that Query sends
+(`endOfMinute`, v15.7): the field comes back as it was typed, and Query adds the
+rest of the minute again, so a reload asks for the same span.
 
 On arrival the filters are read once, checked and applied the way Query would
 apply them: a value the form could not hold is dropped (an app that is not

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { filtersFromBar, queryParams, QUERY_PARAMS } from './query-url'
 import { defaultFilters } from './QueryLogs'
-import { toIso } from './dates'
+import { endOfMinute, toIso } from './dates'
 
 const APPS = [
   { name: 'Query Logs (Sqlite)', classPaths: ['QueryLogsSqlite.App'] },
@@ -28,6 +28,19 @@ describe('Query Logs in the address bar: writing', () => {
       rcode: null,
       end: null,
     })
+  })
+
+  /* Query sends To up to the end of its minute (v15.7, `endOfMinute`); the bar keeps
+     the field's own instant, so a reload asks for the same span and shows the same To. */
+  it('writes To as the field names it, and a reload sends the same end of minute', () => {
+    const sent = { ...reset, end: '2026-11-06T08:30' }
+    const params = queryParams(sent, reset, 1)
+    expect(params.end).toBe(toIso('2026-11-06T08:30'))
+    const search = '?' + new URLSearchParams({ end: params.end as string }).toString()
+    const back = filtersFromBar(search, reset, APPS)
+    expect(back?.end).toBe('2026-11-06T08:30')
+    expect(toIso(endOfMinute(back!.end))).toBe(toIso(endOfMinute(sent.end)))
+    expect(toIso(endOfMinute(back!.end))).toBe(toIso('2026-11-06T08:30:59'))
   })
 })
 

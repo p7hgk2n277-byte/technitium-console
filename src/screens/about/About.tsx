@@ -5,9 +5,17 @@ import { Panel } from '../../ui/Panel'
 import { DomainName } from '../../ui/DomainName'
 import { BrandMark } from '../../app/BrandMark'
 import { Icon, type IconName } from '../../ui/Icon'
+import { Table, Th } from '../../ui/Table'
 import styles from './About.module.css'
 
-interface Info { version: string; uptimestamp: string; dnsServerDomain: string }
+interface Info {
+  version: string
+  uptimestamp: string
+  dnsServerDomain: string
+  /* Since v15.7; an older server sends neither (see `ShellSession`). */
+  ipv4Addresses?: string[]
+  ipv6Addresses?: string[]
+}
 
 /*
 ABOUT READS LIKE THE OTHER SCREENS (deviation 9 in CONVENTIONS.md, rewritten on
@@ -26,6 +34,11 @@ are:
     sentence and every destination is upstream's, word for word.
   · The console's own column, under its card: `On GitHub` (its four destinations)
     and `Support the Console`.
+  · The server's addresses (v15.7, upstream develop bf2e75f6 and bb7c1dfa): where
+    upstream puts its table, right after what is running, with its two headings,
+    `IPv4 Addresses` and `IPv6 Addresses`, one address a line. A server before
+    15.7 sends no addresses, and then there is no table, as there is none on its
+    own console.
 
 Everything comes from the session the chrome already holds (`info`): this screen
 asks the server for nothing, so it has no loading and no failure state. Whether
@@ -115,8 +128,22 @@ export function uptime(iso: string, now: number = Date.now()): string | null {
   return `${m}m`
 }
 
+/** One column of the addresses table: an address a line, as upstream joins them with `<br>`. */
+function Addresses({ list }: { list: string[] }) {
+  return (
+    <ul className={styles.addresses}>
+      {/* By position too: two interfaces can carry the same address, and upstream lists both. */}
+      {list.map((address, i) => (
+        <li key={`${i}:${address}`}>{address}</li>
+      ))}
+    </ul>
+  )
+}
+
 export function About({ info }: { info?: Info }) {
   const up = info ? uptime(info.uptimestamp) : null
+  const ipv4 = info?.ipv4Addresses
+  const ipv6 = info?.ipv6Addresses
   return (
     <>
       {/* The console's mark, the side panel's (`app/BrandMark`), where upstream
@@ -147,6 +174,20 @@ export function About({ info }: { info?: Info }) {
           </span>
         }
       />
+
+      {/* auth.js `updateAboutServerAddresses` (v15.7), at login and on resuming a
+          session. Shown when the server sends the lists, even empty ones, as
+          upstream draws its table with empty cells. */}
+      {(ipv4 != null || ipv6 != null) && (
+        <div className={styles.addressTable}>
+          <Table stack header={<><Th>IPv4 Addresses</Th><Th>IPv6 Addresses</Th></>}>
+            <tr>
+              <td className={styles.addressCell}><Addresses list={ipv4 ?? []} /></td>
+              <td className={styles.addressCell}><Addresses list={ipv6 ?? []} /></td>
+            </tr>
+          </Table>
+        </div>
+      )}
 
       <div className={styles.blocks}>
         {/* Technitium's, word for word: upstream's headings and sentences. */}
